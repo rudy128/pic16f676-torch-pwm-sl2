@@ -88,11 +88,8 @@ static void battery_update_state(void) {
             break;
 
         case BAT_STATE_CUTOFF:
-            if (adc >= ADC_THRESH_CUTOFF_RECOVER) {
-                bat_step_transition(BAT_RECOVER_DEBOUNCE_TICKS, BAT_STATE_OK);
-            } else {
-                g_bat_debounce_ticks = 0U;
-            }
+            /* Latched shutdown: stays OFF until main switch is cycled OFF -> ON */
+            g_bat_debounce_ticks = 0U;
             break;
 
         case BAT_STATE_FAULT:

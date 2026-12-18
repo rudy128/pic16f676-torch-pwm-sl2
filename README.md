@@ -47,7 +47,7 @@ Bare-metal, safety-critical firmware for the **CONTROL CIRCUIT SL-II** 12 V halo
   - Disabled / Cutoff / Flash-OFF / Timer-Expired: **0%** (`0/20`)
 - **Battery Voltage Monitoring (`AN4`, `VREF = 5.0 V`, `1/3` divider):**
   - **Low Battery Warning:** `<= 10.8 V` (`ADC <= 737`) for `500 ms` → `LOW BTY` LED steady ON (recovers at `>= 11.1 V`).
-  - **Low Battery Cutoff:** `<= 9.5 V` (`3.17 V` at divider, `ADC <= 649`) for `500 ms` (or immediately at boot if resting `<= 9.5 V`) → **forces lamp PWM to 0%** and blinks `LOW BTY` LED. Stays off until `>= 11.0 V` for `1000 ms` to prevent load-disconnect rebound chatter.
+  - **Low Battery Cutoff (Latched):** `<= 9.5 V` (`3.17 V` at divider, `ADC <= 649`) for `500 ms` (or immediately at boot if resting `<= 9.5 V`) → **latches lamp PWM to 0%** and blinks `LOW BTY` LED. Stays permanently OFF (even if battery voltage rebounds) until the main power switch is turned **OFF and back ON**.
 - **Tunable Constants:** Edit [include/config.h](include/config.h) to adjust `FLASH_HALF_PERIOD_TICKS` (default `25` = 2 Hz), `TIMER_DURATION_SECONDS` (default `600` = 10 min), or voltage hysteresis thresholds.
 
 ---
@@ -67,7 +67,7 @@ make firmware XC8=/path/to/xc8-cc DFP=/path/to/PIC16Fxxx_DFP/xc8
 ```
 
 ### Verified Footprint (MPLAB XC8 v4.00, `-mcpu=16F676 -O2`)
-- **Program Flash:** `784 / 1024 words` (`76.6%`)
+- **Program Flash:** `773 / 1024 words` (`75.5%`)
 - **Data SRAM:** `55 / 64 bytes` (`85.9%`)
 - **Configuration Word (`0x2007`):** `0x3FCC` (`INTRCIO`, `WDTE=ON`, `PWRTE=ON`, `MCLRE=OFF`, `BOREN=ON`)
 

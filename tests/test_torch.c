@@ -4,8 +4,8 @@
  *
  * Verifies PWM duty cycles (0%, 25%, 75%, 100%), DIM1 > DIM2 priority,
  * toggle/trigger buttons with bounce rejection, 10.8 V low-battery warning,
- * 9.5 V deep-discharge cutoff + hysteresis, fail-safe ADC fault handling,
- * and bit-level PORTC software-PWM output (including RC3/RC4 safety).
+ * 9.5 V latched deep-discharge cutoff (power-cycle reset), fail-safe ADC fault
+ * handling, and bit-level PORTC software-PWM output (including RC3/RC4 safety).
  */
 
 #include <stdio.h>
@@ -177,15 +177,22 @@ static void test_battery_low_cutoff_and_hysteresis(void) {
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_off_at_cutoff");
     check_eq(torch_ctrl_is_failsafe_off(), 1U, "failsafe_flag_at_cutoff");
 
-    /* Load-disconnect rebound to 10.5 V must NOT clear cutoff (prevents motorboating) */
+    /* Load-disconnect rebound to 10.5 V must stay latched OFF */
     advance_ticks(150U, 0x00U, ADC_10V5, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_holds_at_10v5_rebound");
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_at_10v5_rebound");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_during_rebound");
 
-    /* Charging / recovery to 11.2 V (>= 11.0 V) for 1 s clears cutoff */
-    advance_ticks(130U, 0x00U, ADC_11V2, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "cutoff_clears_at_11v2");
-    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_resumes_after_recovery");
+    /* Even full recovery to 12.0 V + REMOTE press must NOT auto-restart */
+    advance_ticks(200U, 0x00U, ADC_12V0, 1U);
+    advance_ticks(4U, PIN_RA0_REMOTE_MASK, ADC_12V0, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_at_12v0");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_until_power_cycle");
+
+    /* Power-cycle reset (main switch OFF -> ON) with charged battery resumes lamp */
+    torch_ctrl_init();
+    advance_ticks(10U, 0x00U, ADC_12V0, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "power_cycle_resets_cutoff");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_resumes_after_power_cycle");
 }
 
 static void test_dead_battery_on_boot_and_adc_fault(void) {

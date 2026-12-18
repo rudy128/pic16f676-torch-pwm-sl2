@@ -29,7 +29,7 @@ Bare-metal, safety-critical firmware for the **CONTROL CIRCUIT SL-II** 12 V halo
 | 6 | `RC4` | Input | Tied to GND on PCB (kept as input, never driven HIGH) |
 | 7 | `RC3` | Input | Tied to GND on PCB (kept as input, never driven HIGH) |
 | 8 | `RC2` | Output | `FUNCTION LED` via `1K` (Active-HIGH when `DIM1`/`DIM2`/`FLASH`/`TIMER` active) |
-| 9 | `RC1` | Output | `LOW BTY LED` via `1K` (Steady ON ≤ 10.8 V; Blinking ≤ 10.5 V cutoff) |
+| 9 | `RC1` | Output | `LOW BTY LED` via `1K` (Steady ON ≤ 10.8 V; Blinking ≤ 9.5 V cutoff) |
 | 10 | `RC0 / AN4` | Analog In | Battery sense via `1K / (1K \|\| 1K)` = **1/3 divider** + `47 µF/16 V` filter |
 | 11 | `RA2` | Input (WPU) | `TIMER` toggle/trigger button (Active-LOW, 40 ms debounced) |
 | 12 | `RA1` | Input (WPU) | `FLASH` toggle/trigger button (Active-LOW, 40 ms debounced) |
@@ -47,7 +47,7 @@ Bare-metal, safety-critical firmware for the **CONTROL CIRCUIT SL-II** 12 V halo
   - Disabled / Cutoff / Flash-OFF / Timer-Expired: **0%** (`0/20`)
 - **Battery Voltage Monitoring (`AN4`, `VREF = 5.0 V`, `1/3` divider):**
   - **Low Battery Warning:** `<= 10.8 V` (`ADC <= 737`) for `500 ms` → `LOW BTY` LED steady ON (recovers at `>= 11.1 V`).
-  - **Low Battery Cutoff:** `<= 10.5 V` (`ADC <= 717`) for `500 ms` (or immediately at boot if resting `<= 10.5 V`) → **forces lamp PWM to 0%** and blinks `LOW BTY` LED. Stays off until `>= 11.5 V` for `1000 ms` to prevent load-disconnect rebound chatter.
+  - **Low Battery Cutoff:** `<= 9.5 V` (`3.17 V` at divider, `ADC <= 649`) for `500 ms` (or immediately at boot if resting `<= 9.5 V`) → **forces lamp PWM to 0%** and blinks `LOW BTY` LED. Stays off until `>= 11.0 V` for `1000 ms` to prevent load-disconnect rebound chatter.
 - **Tunable Constants:** Edit [include/config.h](include/config.h) to adjust `FLASH_HALF_PERIOD_TICKS` (default `25` = 2 Hz), `TIMER_DURATION_SECONDS` (default `600` = 10 min), or voltage hysteresis thresholds.
 
 ---

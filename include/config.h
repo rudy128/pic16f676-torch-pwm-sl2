@@ -103,10 +103,10 @@
  * ========================================================================= */
 #define VBAT_MV_TO_ADC(mv)          ((uint16_t)((((uint32_t)(mv) * 1024UL) + 7500UL) / 15000UL))
 
-#define VBAT_LOW_WARN_MV            10800UL /* 10.8 V -> ADC = 737 -> LOW BTY LED ON */
-#define VBAT_LOW_RECOVER_MV         11100UL /* 11.1 V -> ADC = 758 -> hysteresis clear */
-#define VBAT_CUTOFF_MV              10500UL /* 10.5 V -> ADC = 717 -> Lamp PWM 0% cutoff */
-#define VBAT_CUTOFF_RECOVER_MV      11500UL /* 11.5 V -> ADC = 785 -> prevents load rebound chatter */
+#define VBAT_LOW_WARN_MV            10800UL /* 10.8 V -> 3.60 V -> ADC = 737 -> LOW BTY LED ON */
+#define VBAT_LOW_RECOVER_MV         11100UL /* 11.1 V -> 3.70 V -> ADC = 758 -> hysteresis clear */
+#define VBAT_CUTOFF_MV              9500UL  /*  9.5 V -> 3.17 V -> ADC = 649 -> Lamp PWM 0% cutoff */
+#define VBAT_CUTOFF_RECOVER_MV      11000UL /* 11.0 V -> 3.67 V -> ADC = 751 -> prevents load rebound chatter */
 
 #define ADC_THRESH_LOW_WARN         VBAT_MV_TO_ADC(VBAT_LOW_WARN_MV)
 #define ADC_THRESH_LOW_RECOVER      VBAT_MV_TO_ADC(VBAT_LOW_RECOVER_MV)

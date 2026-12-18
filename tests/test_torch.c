@@ -4,7 +4,7 @@
  *
  * Verifies PWM duty cycles (0%, 25%, 75%, 100%), DIM1 > DIM2 priority,
  * toggle/trigger buttons with bounce rejection, 10.8 V low-battery warning,
- * 10.5 V deep-discharge cutoff + hysteresis, fail-safe ADC fault handling,
+ * 9.5 V deep-discharge cutoff + hysteresis, fail-safe ADC fault handling,
  * and bit-level PORTC software-PWM output (including RC3/RC4 safety).
  */
 
@@ -16,12 +16,11 @@
 #include "torch_ctrl.h"
 
 #define ADC_12V0    VBAT_MV_TO_ADC(12000UL)
-#define ADC_11V6    VBAT_MV_TO_ADC(11600UL)
 #define ADC_11V2    VBAT_MV_TO_ADC(11200UL)
-#define ADC_11V0    VBAT_MV_TO_ADC(11000UL)
 #define ADC_10V8    VBAT_MV_TO_ADC(10800UL)
 #define ADC_10V5    VBAT_MV_TO_ADC(10500UL)
-#define ADC_10V2    VBAT_MV_TO_ADC(10200UL)
+#define ADC_9V5     VBAT_MV_TO_ADC(9500UL)
+#define ADC_9V2     VBAT_MV_TO_ADC(9200UL)
 
 static uint16_t g_tests_run = 0U;
 static uint16_t g_tests_failed = 0U;
@@ -150,7 +149,7 @@ static void test_timer_mode_expiry(void) {
 static void test_battery_low_cutoff_and_hysteresis(void) {
     /* Verify exact integer threshold calculations */
     check_eq(ADC_THRESH_LOW_WARN, 737U, "adc_10v8_threshold");
-    check_eq(ADC_THRESH_CUTOFF, 717U, "adc_10v5_threshold");
+    check_eq(ADC_THRESH_CUTOFF, 649U, "adc_9v5_threshold");
 
     torch_ctrl_init();
     advance_ticks(10U, 0x00U, ADC_12V0, 1U);
@@ -163,31 +162,36 @@ static void test_battery_low_cutoff_and_hysteresis(void) {
     check_eq((uint32_t)(torch_ctrl_get_led_mask() & PIN_RC1_LOW_BTY_LED_MASK),
              (uint32_t)PIN_RC1_LOW_BTY_LED_MASK, "low_bty_led_on");
 
+    /* At 10.5 V lamp must still stay ON (cutoff is now 9.5 V) */
+    advance_ticks(70U, 0x00U, ADC_10V5, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_LOW, "bat_still_low_at_10v5");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_still_on_at_10v5");
+
     /* Recover to 11.2 V (> 11.1 V hysteresis) -> clears LOW BTY LED */
     advance_ticks(120U, 0x00U, ADC_11V2, 1U);
     check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "bat_recovers_above_11v1");
 
-    /* Drop to 10.5 V -> CUTOFF! Lamp forced 0% PWM */
-    advance_ticks(80U, 0x00U, ADC_10V5, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "bat_cutoff_at_10v5");
+    /* Drop to 9.5 V (3.17 V at divider) -> CUTOFF! Lamp forced 0% PWM */
+    advance_ticks(80U, 0x00U, ADC_9V5, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "bat_cutoff_at_9v5");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_off_at_cutoff");
     check_eq(torch_ctrl_is_failsafe_off(), 1U, "failsafe_flag_at_cutoff");
 
-    /* Load-disconnect rebound to 11.0 V must NOT clear cutoff (prevents motorboating) */
-    advance_ticks(150U, 0x00U, ADC_11V0, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_holds_at_11v0_rebound");
+    /* Load-disconnect rebound to 10.5 V must NOT clear cutoff (prevents motorboating) */
+    advance_ticks(150U, 0x00U, ADC_10V5, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_holds_at_10v5_rebound");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_during_rebound");
 
-    /* Charging / recovery to 11.6 V (>= 11.5 V) for 1 s clears cutoff */
-    advance_ticks(130U, 0x00U, ADC_11V6, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "cutoff_clears_at_11v6");
+    /* Charging / recovery to 11.2 V (>= 11.0 V) for 1 s clears cutoff */
+    advance_ticks(130U, 0x00U, ADC_11V2, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "cutoff_clears_at_11v2");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_resumes_after_recovery");
 }
 
 static void test_dead_battery_on_boot_and_adc_fault(void) {
-    /* Boot with resting battery already at 10.2 V -> never strikes lamp */
+    /* Boot with resting battery already at 9.2 V -> never strikes lamp */
     torch_ctrl_init();
-    advance_ticks(10U, 0x00U, ADC_10V2, 1U);
+    advance_ticks(10U, 0x00U, ADC_9V2, 1U);
     check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "dead_boot_immediate_cutoff");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "dead_boot_lamp_off");
 

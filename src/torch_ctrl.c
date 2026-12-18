@@ -284,7 +284,7 @@ void torch_ctrl_step_10ms(uint8_t raw_inputs, uint16_t adc_sample, uint8_t adc_o
     modes_handle_buttons(pressed_edges);
     modes_advance_timers();
 
-    /* Highest priority: battery cutoff (<= 10.5 V) or hardware fault -> 0% PWM */
+    /* Highest priority: battery cutoff (<= 9.5 V) or hardware fault -> 0% PWM */
     if ((g_bat_state == BAT_STATE_CUTOFF) || (g_bat_state == BAT_STATE_FAULT)) {
         g_out_pwm_duty = PWM_DUTY_OFF;
         g_out_led_mask = compute_led_mask();

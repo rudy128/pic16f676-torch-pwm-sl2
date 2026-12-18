@@ -1,0 +1,11 @@
+# Intermediate build artifacts (compiled release HEX lives in firmware/)
+build/
+*.o
+*.p1
+*.d
+*.rlf
+*.sdb
+*.cmf
+*.hxl
+*.sym
+*.lst

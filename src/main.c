@@ -49,6 +49,7 @@ void __interrupt() isr(void) {
 }
 #endif /* __XC8 */
 
+#if (SL2_PWM_ONLY_MODE == 0U)
 /**
  * @brief Execute one 10 ms control iteration (read inputs, read ADC, update PWM/LEDs).
  */
@@ -67,6 +68,7 @@ static void run_control_tick(void) {
         hal_set_leds(torch_ctrl_get_led_mask());
     }
 }
+#endif /* SL2_PWM_ONLY_MODE == 0U */
 
 #ifdef __XC8
 void main(void) {
@@ -74,6 +76,20 @@ void main(void) {
 int main(void) {
 #endif
     hal_init();
+#if (SL2_PWM_ONLY_MODE != 0U)
+    /* Bring-up mode: constant 50% PWM on Pin 5 (RC5), inputs & ADC ignored */
+    hal_set_leds(0x00U);
+    hal_set_pwm_duty(PWM_DUTY_HALF);
+    hal_start_timer_pwm();
+
+    /* Single top-level embedded superloop (NASA Rule 2 exception) */
+    for (;;) {
+        if (hal_consume_tick_10ms() != 0U) {
+            hal_set_pwm_duty(PWM_DUTY_HALF);
+            hal_watchdog_clear();
+        }
+    }
+#else
     torch_ctrl_init();
     hal_start_timer_pwm();
 
@@ -84,4 +100,5 @@ int main(void) {
             hal_watchdog_clear();
         }
     }
+#endif
 }

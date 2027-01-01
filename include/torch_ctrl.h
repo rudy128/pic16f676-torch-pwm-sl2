@@ -15,18 +15,12 @@
 
 /* Battery health and protection state values (stored in uint8_t) */
 #define BAT_STATE_OK        0U  /* Voltage normal (> 10.8 V) */
-#define BAT_STATE_LOW       1U  /* Low battery warning (<= 10.8 V, > 10.5 V) */
-#define BAT_STATE_CUTOFF    2U  /* Deep discharge cutoff (<= 10.5 V): Lamp OFF */
+#define BAT_STATE_LOW       1U  /* Low battery warning (<= 10.8 V, > 9.5 V) */
+#define BAT_STATE_CUTOFF    2U  /* Deep discharge cutoff (<= 9.5 V): Latched Lamp OFF */
 #define BAT_STATE_FAULT     3U  /* ADC hardware fault fail-safe: Lamp OFF */
 
-/* Packed single-bit state flags (8 flags in 1 byte of PIC16F676 SRAM) */
+/* Packed single-bit state flags (stored in 1 byte of PIC16F676 SRAM) */
 #define CTRL_FLAG_ADC_INIT  0x01U
-#define CTRL_FLAG_LAMP_EN   0x02U
-#define CTRL_FLAG_FLASH_ACT 0x04U
-#define CTRL_FLAG_FLASH_ON  0x08U
-#define CTRL_FLAG_TIMER_ACT 0x10U
-#define CTRL_FLAG_TIMER_EXP 0x20U
-#define CTRL_FLAG_BLINK_ON  0x40U
 #define CTRL_FLAG_FAILSAFE  0x80U
 
 /**

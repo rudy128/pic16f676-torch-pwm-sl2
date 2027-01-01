@@ -18,17 +18,19 @@
 #define SL2_FOSC_HZ                 4000000UL
 #define SL2_FCY_HZ                  (SL2_FOSC_HZ / 4UL) /* 1,000,000 Hz = 1 us/cycle */
 
-/* Timer1 ISR tick = 500 us (2000 Hz) with 1:1 prescaler.
- * 20 PWM slots * 500 us = 10,000 us (10.0 ms) -> 100 Hz flicker-free halogen PWM.
- * Each PWM slot = 5% duty cycle resolution:
+/* Timer1 ISR tick = 250 us (4000 Hz) with 1:1 prescaler.
+ * 4 PWM slots * 250 us = 1,000 us (1.0 ms) -> 1 kHz PWM output.
+ * Each PWM slot = 25% duty cycle resolution:
  *   0 ticks =   0% (OFF)
- *   5 ticks =  25% (DIM-2)
- *  15 ticks =  75% (DIM-1)
- *  20 ticks = 100% (NORMAL)
+ *   1 tick  =  25% (DIM-2)
+ *   2 ticks =  50% (DIM-1)
+ *   4 ticks = 100% (NORMAL)
+ * 10 PWM periods * 1.0 ms = 10.0 ms system control tick (100 Hz).
  */
-#define PWM_TOTAL_STEPS             20U
-#define PWM_TICK_US                 500U
-#define TMR1_ISR_OVERHEAD_CYCLES    12U
+#define PWM_TOTAL_STEPS             4U
+#define PWM_TICK_US                 250U
+#define PWM_PERIODS_PER_SYS_TICK    10U
+#define TMR1_ISR_OVERHEAD_CYCLES    28U
 #define TMR1_RELOAD_VALUE           ((uint16_t)(65536UL - (PWM_TICK_US - TMR1_ISR_OVERHEAD_CYCLES)))
 #define TMR1_RELOAD_HIGH            ((uint8_t)((TMR1_RELOAD_VALUE >> 8U) & 0xFFU))
 #define TMR1_RELOAD_LOW             ((uint8_t)(TMR1_RELOAD_VALUE & 0xFFU))
@@ -38,36 +40,46 @@
 #define TICKS_PER_SECOND            100U
 
 /* =========================================================================
- * PWM Duty Cycle Targets (in PWM steps out of PWM_TOTAL_STEPS = 20)
- * Priority: Cutoff/Off (0%) > DIM1 (75%) > DIM2 (25%) > NORMAL (100%)
+ * Bring-Up Mode Switch
+ *   1U = Pure 50% PWM only on Pin 5 (RC5) — inputs & battery ADC deactivated
+ *   0U = Full SL-II controller (inputs, dimming modes, battery protection)
+ * ========================================================================= */
+#ifndef SL2_PWM_ONLY_MODE
+#define SL2_PWM_ONLY_MODE           0U
+#endif
+
+/* =========================================================================
+ * PWM Duty Cycle Targets (in PWM steps out of PWM_TOTAL_STEPS = 4)
+ * Priority: Cutoff/Off (0%) > DIM1 (50%) > DIM2 (25%) > NORMAL (100%)
  * ========================================================================= */
 #define PWM_DUTY_OFF                0U      /*   0% */
-#define PWM_DUTY_DIM2               5U      /*  25% */
-#define PWM_DUTY_DIM1               15U     /*  75% */
-#define PWM_DUTY_NORMAL             20U     /* 100% */
+#define PWM_DUTY_DIM2               1U      /*  25% */
+#define PWM_DUTY_HALF               2U      /*  50% */
+#define PWM_DUTY_DIM1               2U      /*  50% (DIM-1) */
+#define PWM_DUTY_NORMAL             4U      /* 100% */
 
 /* =========================================================================
  * PORTA Pin Bitmasks (All Inputs — Active-LOW with Internal Weak Pull-Ups)
- *   Pin 13 = RA0 = REMOTE (momentary toggle/trigger button)
- *   Pin 12 = RA1 = FLASH  (momentary toggle/trigger button)
- *   Pin 11 = RA2 = TIMER  (momentary toggle/trigger button)
+ *   Pin 13 = RA0 = Disabled / ignored (kept digital input with WPU to avoid float)
+ *   Pin 12 = RA1 = Disabled / ignored (kept digital input with WPU to avoid float)
+ *   Pin 11 = RA2 = Disabled / ignored (kept digital input with WPU to avoid float)
  *   Pin  4 = RA3 = MCLR   (10K pull-down to GND -> MCLRE=OFF, unused input)
- *   Pin  3 = RA4 = DIM-2  (selector/button, 25% PWM)
- *   Pin  2 = RA5 = DIM-1  (selector/button, 75% PWM, priority over DIM-2)
+ *   Pin  3 = RA4 = DIM-1  (selector/button, 50% PWM, priority over DIM-2)
+ *   Pin  2 = RA5 = DIM-2  (selector/button, 25% PWM)
  * ========================================================================= */
-#define PIN_RA0_REMOTE_MASK         0x01U
-#define PIN_RA1_FLASH_MASK          0x02U
-#define PIN_RA2_TIMER_MASK          0x04U
+#define PIN_RA0_DISABLED_MASK       0x01U
+#define PIN_RA1_DISABLED_MASK       0x02U
+#define PIN_RA2_DISABLED_MASK       0x04U
 #define PIN_RA3_UNUSED_MASK         0x08U
-#define PIN_RA4_DIM2_MASK           0x10U
-#define PIN_RA5_DIM1_MASK           0x20U
+#define PIN_RA4_DIM1_MASK           0x10U
+#define PIN_RA5_DIM2_MASK           0x20U
 
-/* Active PORTA inputs mask (excludes RA3 which has 10K pull-down to GND) */
-#define PORTA_ACTIVE_INPUT_MASK     ((uint8_t)(PIN_RA0_REMOTE_MASK | \
-                                               PIN_RA1_FLASH_MASK  | \
-                                               PIN_RA2_TIMER_MASK  | \
-                                               PIN_RA4_DIM2_MASK   | \
-                                               PIN_RA5_DIM1_MASK))
+/* Weak pull-ups on RA0,1,2,4,5 prevent floating CMOS inputs (excludes RA3) */
+#define WPUA_INIT_VALUE             0x37U
+
+/* Active PORTA inputs mask: ONLY DIM-1 (Pin 3) and DIM-2 (Pin 2); Pins 11,12,13 disabled */
+#define PORTA_ACTIVE_INPUT_MASK     ((uint8_t)(PIN_RA4_DIM1_MASK | \
+                                               PIN_RA5_DIM2_MASK))
 
 /* =========================================================================
  * PORTC Pin Bitmasks
@@ -119,17 +131,5 @@
 #define BAT_LOW_DEBOUNCE_TICKS      50U     /* 500 ms */
 #define BAT_CUTOFF_DEBOUNCE_TICKS   50U     /* 500 ms */
 #define BAT_RECOVER_DEBOUNCE_TICKS  100U    /* 1000 ms */
-
-/* =========================================================================
- * Function Mode Timings (Configurable — in 10 ms ticks or seconds)
- * ========================================================================= */
-/* FLASH mode: 25 ticks = 250 ms ON / 250 ms OFF -> 2 Hz flash rate */
-#define FLASH_HALF_PERIOD_TICKS     25U
-
-/* TIMER mode: Auto-shutoff duration in seconds (default: 600 s = 10 minutes) */
-#define TIMER_DURATION_SECONDS      600U
-
-/* LOW BTY LED blink half-period during cutoff/fault (20 ticks = 200 ms -> 2.5 Hz) */
-#define CUTOFF_LED_BLINK_TICKS      20U
 
 #endif /* SL2_CONFIG_H */

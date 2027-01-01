@@ -20,9 +20,10 @@ TEST_BIN  := $(BUILD_DIR)/test_torch
 
 DFP_FLAG  := $(if $(DFP),-mdfp=$(DFP),)
 
-# XC8 flags: C99, O2 optimization, strict warning level (-mwarn=0), map + memory summary
+# XC8 flags: C99, O2 optimization, -mno-osccal (safe if programmer erases 0x3FF),
+# strict warning level (-mwarn=0), map + memory summary
 XC8_FLAGS := -mcpu=$(MCU) $(DFP_FLAG) -std=c99 -O2 -I$(INC_DIR) \
-             -mwarn=0 \
+             -mno-osccal -mwarn=0 \
              -Wl,-Map=$(BUILD_DIR)/control_circuit_sl2.map \
              -msummary=default,-psect,-class,+mem,-hex,-file
 

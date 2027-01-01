@@ -27,6 +27,7 @@
 static volatile uint8_t g_pwm_duty_target = PWM_DUTY_OFF;
 static volatile uint8_t g_pwm_duty_active = PWM_DUTY_OFF;
 static volatile uint8_t g_pwm_step = 0U;
+static volatile uint8_t g_pwm_period_count = 0U;
 static volatile uint8_t g_led_portc_mask = 0x00U;
 static volatile uint8_t g_tick_10ms_flag = 0U;
 
@@ -43,6 +44,7 @@ void hal_init(void) {
     g_pwm_duty_target = PWM_DUTY_OFF;
     g_pwm_duty_active = PWM_DUTY_OFF;
     g_pwm_step = 0U;
+    g_pwm_period_count = 0U;
     g_led_portc_mask = 0x00U;
     g_tick_10ms_flag = 0U;
 
@@ -67,8 +69,8 @@ void hal_init(void) {
     TRISA = TRISA_INIT_VALUE;
     TRISC = TRISC_INIT_VALUE;
 
-    /* Enable internal weak pull-ups on active PORTA inputs (RA0,1,2,4,5) */
-    WPUA = PORTA_ACTIVE_INPUT_MASK;
+    /* Enable internal weak pull-ups on RA0,1,2,4,5 so disabled inputs never float */
+    WPUA = WPUA_INIT_VALUE;
 
     /* nRAPU = 0 (enable PORTA pull-ups), PSA = 1 (WDT), PS = 101 (1:32 ~576 ms) */
     OPTION_REG = 0x0DU;
@@ -77,7 +79,7 @@ void hal_init(void) {
     ADCON1 = 0x10U;
     ADCON0 = 0x91U;
 
-    /* Configure Timer1 for 500 us tick (1:1 prescaler, stopped until start call) */
+    /* Configure Timer1 for 250 us tick (1:1 prescaler -> 4 ticks = 1 kHz PWM) */
     T1CON = 0x00U;
     TMR1H = TMR1_RELOAD_HIGH;
     TMR1L = TMR1_RELOAD_LOW;
@@ -130,10 +132,8 @@ hal_status_t hal_adc_read_vbat(uint16_t *out_adc) {
     uint8_t iter = 0U;
     uint16_t result = 0U;
 
-    /* Ensure AN4 channel and ADON remain intact (defensive check — NASA Rule 5) */
-    ADCON0 = 0x91U;
-    /* Start conversion (set GO/nDONE = bit 1) */
-    ADCON0 = (uint8_t)(ADCON0 | 0x02U);
+    /* Start AN4 conversion in one atomic write (ADFM=1, VDD ref, AN4, GO=1, ADON=1) */
+    ADCON0 = 0x93U;
 
     /* Bounded polling loop (NASA Rule 2): ~22 us conversion completes well within bound */
     for (iter = 0U; iter < ADC_POLL_MAX_ITERS; iter++) {
@@ -240,7 +240,11 @@ void hal_pwm_isr_tick(void) {
     g_pwm_step++;
     if (g_pwm_step >= PWM_TOTAL_STEPS) {
         g_pwm_step = 0U;
-        g_tick_10ms_flag = 1U;
+        g_pwm_period_count++;
+        if (g_pwm_period_count >= PWM_PERIODS_PER_SYS_TICK) {
+            g_pwm_period_count = 0U;
+            g_tick_10ms_flag = 1U;
+        }
     }
 }
 

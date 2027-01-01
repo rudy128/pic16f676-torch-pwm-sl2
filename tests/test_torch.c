@@ -3,9 +3,9 @@
  * @brief Host-side unit & hardware-simulation test suite for CONTROL CIRCUIT SL-II.
  *
  * Verifies 1 kHz PWM duty cycles (0%, 25%, 50%, 100%), DIM1 > DIM2 priority,
- * disabled Pins 11/12/13 (zero flashing/blinking), 10.8 V steady low-battery
- * warning, 9.5 V latched cutoff (power-cycle reset, steady LED), 100 ms RC
- * settle, fail-safe ADC fault handling, and PORTC software-PWM output.
+ * disabled Pins 11/12/13 (zero flashing/blinking), 10.5 V steady low-battery
+ * warning, 10.0 V latched cutoff (stays OFF even while recharging until switch
+ * OFF -> ON), 100 ms RC settle, fail-safe ADC fault handling, and PORTC PWM.
  */
 
 #include <stdio.h>
@@ -15,12 +15,13 @@
 #include "pic16f676_hal.h"
 #include "torch_ctrl.h"
 
+#define ADC_14V4    VBAT_MV_TO_ADC(14400UL)
 #define ADC_12V0    VBAT_MV_TO_ADC(12000UL)
-#define ADC_11V2    VBAT_MV_TO_ADC(11200UL)
-#define ADC_10V8    VBAT_MV_TO_ADC(10800UL)
+#define ADC_10V9    VBAT_MV_TO_ADC(10900UL)
 #define ADC_10V5    VBAT_MV_TO_ADC(10500UL)
-#define ADC_9V5     VBAT_MV_TO_ADC(9500UL)
-#define ADC_9V2     VBAT_MV_TO_ADC(9200UL)
+#define ADC_10V2    VBAT_MV_TO_ADC(10200UL)
+#define ADC_10V0    VBAT_MV_TO_ADC(10000UL)
+#define ADC_9V7     VBAT_MV_TO_ADC(9700UL)
 
 static uint16_t g_tests_run = 0U;
 static uint16_t g_tests_failed = 0U;
@@ -120,32 +121,32 @@ static void test_disabled_pins_and_debounce(void) {
 
 static void test_battery_low_cutoff_and_hysteresis(void) {
     /* Verify exact integer threshold calculations */
-    check_eq(ADC_THRESH_LOW_WARN, 737U, "adc_10v8_threshold");
-    check_eq(ADC_THRESH_CUTOFF, 649U, "adc_9v5_threshold");
+    check_eq(ADC_THRESH_LOW_WARN, 717U, "adc_10v5_threshold");
+    check_eq(ADC_THRESH_CUTOFF, 683U, "adc_10v0_threshold");
 
     torch_ctrl_init();
     advance_ticks(12U, 0x00U, ADC_12V0, 1U);
     check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "bat_ok_at_12v");
 
-    /* Drop to 10.8 V -> LOW BTY LED ON after filter + 500 ms debounce; lamp stays ON */
-    advance_ticks(70U, 0x00U, ADC_10V8, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_LOW, "bat_low_at_10v8");
-    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_still_on_at_10v8");
+    /* Drop to 10.5 V -> LOW BTY LED ON after filter + 500 ms debounce; lamp stays ON */
+    advance_ticks(70U, 0x00U, ADC_10V5, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_LOW, "bat_low_at_10v5");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_still_on_at_10v5");
     check_eq((uint32_t)(torch_ctrl_get_led_mask() & PIN_RC1_LOW_BTY_LED_MASK),
              (uint32_t)PIN_RC1_LOW_BTY_LED_MASK, "low_bty_led_on");
 
-    /* At 10.5 V lamp must still stay ON (cutoff is now 9.5 V) */
-    advance_ticks(70U, 0x00U, ADC_10V5, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_LOW, "bat_still_low_at_10v5");
-    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_still_on_at_10v5");
+    /* At 10.2 V lamp must still stay ON (cutoff is 10.0 V) */
+    advance_ticks(70U, 0x00U, ADC_10V2, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_LOW, "bat_still_low_at_10v2");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_NORMAL, "lamp_still_on_at_10v2");
 
-    /* Recover to 11.2 V (> 11.1 V hysteresis) -> clears LOW BTY LED */
-    advance_ticks(120U, 0x00U, ADC_11V2, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "bat_recovers_above_11v1");
+    /* Recover to 10.9 V (> 10.8 V hysteresis) -> clears LOW BTY LED */
+    advance_ticks(120U, 0x00U, ADC_10V9, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_OK, "bat_recovers_above_10v8");
 
-    /* Drop to 9.5 V (3.17 V at divider) -> CUTOFF! Lamp forced 0% PWM, LOW BTY steady ON */
-    advance_ticks(80U, 0x00U, ADC_9V5, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "bat_cutoff_at_9v5");
+    /* Drop to 10.0 V (3.33 V at divider) -> CUTOFF! Lamp forced 0% PWM, LOW BTY steady ON */
+    advance_ticks(80U, 0x00U, ADC_10V0, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "bat_cutoff_at_10v0");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_off_at_cutoff");
     check_eq(torch_ctrl_is_failsafe_off(), 1U, "failsafe_flag_at_cutoff");
 
@@ -153,21 +154,21 @@ static void test_battery_low_cutoff_and_hysteresis(void) {
     {
         uint8_t k = 0U;
         for (k = 0U; k < 60U; k++) {
-            torch_ctrl_step_10ms(0x00U, ADC_9V5, 1U);
+            torch_ctrl_step_10ms(0x00U, ADC_10V0, 1U);
             check_eq((uint32_t)(torch_ctrl_get_led_mask() & PIN_RC1_LOW_BTY_LED_MASK),
                      (uint32_t)PIN_RC1_LOW_BTY_LED_MASK, "cutoff_low_bty_steady_no_blink");
         }
     }
 
-    /* Load-disconnect rebound to 10.5 V must stay latched OFF */
-    advance_ticks(150U, 0x00U, ADC_10V5, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_at_10v5_rebound");
+    /* Load-disconnect rebound to 10.9 V must stay latched OFF */
+    advance_ticks(150U, 0x00U, ADC_10V9, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_at_10v9_rebound");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_during_rebound");
 
-    /* Even full recovery to 12.0 V must NOT auto-restart */
-    advance_ticks(200U, 0x00U, ADC_12V0, 1U);
-    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_at_12v0");
-    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_until_power_cycle");
+    /* Recharging up to 14.4 V must NOT turn lamp back on automatically */
+    advance_ticks(200U, 0x00U, ADC_14V4, 1U);
+    check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "cutoff_latched_while_recharging_14v4");
+    check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "lamp_stays_off_while_recharging");
 
     /* Power-cycle reset (main switch OFF -> ON) with charged battery resumes lamp */
     torch_ctrl_init();
@@ -177,9 +178,9 @@ static void test_battery_low_cutoff_and_hysteresis(void) {
 }
 
 static void test_dead_battery_on_boot_and_adc_fault(void) {
-    /* Boot with resting battery already at 9.2 V -> after 100 ms settle, never strikes lamp */
+    /* Boot with resting battery already at 9.7 V -> after 100 ms settle, never strikes lamp */
     torch_ctrl_init();
-    advance_ticks(12U, 0x00U, ADC_9V2, 1U);
+    advance_ticks(12U, 0x00U, ADC_9V7, 1U);
     check_eq(torch_ctrl_get_bat_state(), BAT_STATE_CUTOFF, "dead_boot_immediate_cutoff");
     check_eq(torch_ctrl_get_pwm_duty(), PWM_DUTY_OFF, "dead_boot_lamp_off");
 

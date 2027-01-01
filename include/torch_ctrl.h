@@ -14,9 +14,9 @@
 #include <stdint.h>
 
 /* Battery health and protection state values (stored in uint8_t) */
-#define BAT_STATE_OK        0U  /* Voltage normal (> 10.8 V) */
-#define BAT_STATE_LOW       1U  /* Low battery warning (<= 10.8 V, > 9.5 V) */
-#define BAT_STATE_CUTOFF    2U  /* Deep discharge cutoff (<= 9.5 V): Latched Lamp OFF */
+#define BAT_STATE_OK        0U  /* Voltage normal (> 10.5 V) */
+#define BAT_STATE_LOW       1U  /* Low battery warning (<= 10.5 V, > 10.0 V) */
+#define BAT_STATE_CUTOFF    2U  /* Deep discharge cutoff (<= 10.0 V): Latched Lamp OFF */
 #define BAT_STATE_FAULT     3U  /* ADC hardware fault fail-safe: Lamp OFF */
 
 /* Packed single-bit state flags (stored in 1 byte of PIC16F676 SRAM) */

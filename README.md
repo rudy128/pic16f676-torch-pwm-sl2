@@ -29,7 +29,7 @@ Bare-metal, safety-critical firmware for the **CONTROL CIRCUIT SL-II** 12 V halo
 | 6 | `RC4` | Input | Tied to GND on PCB (kept as input, never driven HIGH) |
 | 7 | `RC3` | Input | Tied to GND on PCB (kept as input, never driven HIGH) |
 | 8 | `RC2` | Output | `FUNCTION LED` via `1K` (Steady ON when `DIM-1` or `DIM-2` active) |
-| 9 | `RC1` | Output | `LOW BTY LED` via `1K` (Steady ON ≤ 10.8 V and during ≤ 9.5 V cutoff — no blinking) |
+| 9 | `RC1` | Output | `LOW BTY LED` via `1K` (Steady ON ≤ 10.5 V and during ≤ 10.0 V cutoff — no blinking) |
 | 10 | `RC0 / AN4` | Analog In | Battery sense via `1K / (1K \|\| 1K)` = **1/3 divider** + `47 µF/16 V` filter |
 | 11 | `RA2` | Input (Disabled) | Disabled / ignored (WPU keeps pin from floating) |
 | 12 | `RA1` | Input (Disabled) | Disabled / ignored (WPU keeps pin from floating) |
@@ -47,8 +47,8 @@ Bare-metal, safety-critical firmware for the **CONTROL CIRCUIT SL-II** 12 V halo
   - Cutoff / Fault: **0%** (`0/4`)
 - **Battery Voltage Monitoring (`AN4`, `VREF = 5.0 V`, `1/3` divider):**
   - **100 ms Startup Settle:** Waits `100 ms` on power-on so the `47 µF` capacitor on Pin 10 charges before sampling battery cutoff.
-  - **Low Battery Warning:** `<= 10.8 V` (`3.60 V` at divider, `ADC <= 737`) for `500 ms` → `LOW BTY` LED steady ON (recovers at `>= 11.1 V`).
-  - **Low Battery Cutoff (Latched):** `<= 9.5 V` (`3.17 V` at divider, `ADC <= 649`) for `500 ms` (or after `100 ms` boot settle if resting `<= 9.5 V`) → **latches lamp PWM to 0%** with `LOW BTY` LED steady ON (no blinking). Stays permanently OFF until the main power switch is turned **OFF and back ON**.
+  - **Low Battery Warning:** `<= 10.5 V` (`3.50 V` at divider, `ADC <= 717`) for `500 ms` → `LOW BTY` LED steady ON (recovers at `>= 10.8 V`).
+  - **Low Battery Cutoff (Latched):** `<= 10.0 V` (`3.33 V` at divider, `ADC <= 683`) for `500 ms` (or after `100 ms` boot settle if resting `<= 10.0 V`) → **latches lamp PWM to 0%** with `LOW BTY` LED steady ON (no blinking). Stays permanently OFF even while recharging until the main power switch is turned **OFF and back ON**.
 - **Disabled Pins:** Pins 11 (`RA2`), 12 (`RA1`), and 13 (`RA0`) are completely disabled in software (no flashing/blinking/remote/timer modes).
 
 ---
